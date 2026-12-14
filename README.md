@@ -73,4 +73,5 @@ src/
 * Struktur folder (routes, controllers, middleware, utils) dan format respons seragam.
 * Autentikasi: register, login, refresh token, logout, me, middleware JWT (REQ-AUTH, REQ-OTO).
 * CRUDS catatan: daftar, detail, buat, ubah, status (pin, arsip, kunci, sampah, pulihkan), hapus permanen, pencarian (REQ-CAT).
+* Perbaikan ubah catatan: lampiran tidak ikut terhapus jika tidak dikirim.
 * CRUDS label: daftar dengan jumlah catatan, buat, ubah, hapus, pencarian, filter catatan per label (REQ-LBL).

@@ -221,9 +221,11 @@ async function update(req, res) {
     }
     await client.query(
       `UPDATE catatan SET judul = $1, isi = $2, tipe = COALESCE($3, tipe), warna = COALESCE($4, warna),
-              lampiran = $5, updated_at = CURRENT_TIMESTAMP
+              lampiran = CASE WHEN $7 THEN $5 ELSE lampiran END, updated_at = CURRENT_TIMESTAMP
         WHERE id = $6`,
-      [body.judul.trim(), body.isi ?? null, body.tipe, body.warna, body.lampiran ?? null, id]
+      // lampiran hanya diubah jika dikirim (null = hapus lampiran), agar tidak terhapus tanpa sengaja
+      [body.judul.trim(), body.isi ?? null, body.tipe, body.warna, body.lampiran ?? null, id,
+        Object.prototype.hasOwnProperty.call(body, 'lampiran')]
     );
     if (body.label_ids !== undefined) await setLabels(client, id, body.label_ids);
     await client.query('COMMIT');
