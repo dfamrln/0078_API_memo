@@ -1,0 +1,76 @@
+# 0078_API_memo — REST API Aplikasi Memo
+
+Backend REST API untuk aplikasi Android **Memo** (aplikasi catatan pribadi dengan kunci PIN).
+Dibangun dengan **Node.js + Express.js** dan basis data **PostgreSQL di Supabase**.
+Seluruh spesifikasi mengacu pada **SRS Memo v1.2**.
+
+* Repositori aplikasi Android: [`0078_memo`](https://github.com/dfamrln/0078_memo)
+* Repositori backend (ini): `0078_API_memo`
+
+## Cara Menjalankan
+
+1. Jalankan `database/schema.sql` (ada di repo `0078_memo`) di Supabase: **SQL Editor → New query → Run**.
+2. Salin `.env.example` menjadi `.env`, lalu isi `DATABASE_URL` dan dua secret JWT. File `.env` tidak boleh di-commit.
+3. Install dan jalankan:
+   ```bash
+   npm install
+   npm run dev     # atau: npm start
+   ```
+4. Cek koneksi: `GET http://localhost:3000/api/health`.
+   Dari emulator Android, alamat laptop adalah `http://10.0.2.2:3000/`.
+
+## Format Respons (SRS Bab 4.4)
+
+```json
+{ "success": true, "message": "…", "data": … }
+```
+Kode status: 200, 201, 400 (validasi gagal), 401 (belum login / token tidak valid), 404 (data tidak ada atau milik pengguna lain), 409 (data sudah ada), 500.
+Endpoint selain register, login, dan refresh wajib header `Authorization: Bearer <accessToken>`.
+
+## Daftar Endpoint
+
+| Metode | Endpoint | Fungsi | Status |
+| :--- | :--- | :--- | :--- |
+| GET | `/api/health` | Cek koneksi database | Selesai |
+| POST | `/api/auth/register` | Daftar akun (`nama`, `email`, `password`) | Selesai |
+| POST | `/api/auth/login` | Login → `accessToken` (15 menit) + `refreshToken` (7 hari) | Selesai |
+| POST | `/api/auth/refresh` | Tukar `refreshToken` dengan access token baru | Selesai |
+| POST | `/api/auth/logout` | Cabut `refreshToken` | Selesai |
+| GET | `/api/auth/me` | Data akun yang login | Selesai |
+| GET | `/api/catatan?search=&label=&status=aktif\|arsip\|sampah` | Daftar + cari + filter label | Selesai |
+| GET | `/api/catatan/:id` | Detail catatan (isi terkunci disembunyikan) | Selesai |
+| POST | `/api/catatan` | Buat catatan (+ `label_ids`, `checklist`) | Selesai |
+| PUT | `/api/catatan/:id` | Ubah catatan | Selesai |
+| PATCH | `/api/catatan/:id/status` | `aksi`: sematkan, lepas_sematan, arsipkan, keluarkan_arsip, kunci, buka_kunci, sampah, pulihkan | Selesai |
+| DELETE | `/api/catatan/:id` | Hapus permanen (hanya dari Sampah) | Selesai |
+| GET / POST | `/api/label` | Daftar (`?search=`, beserta `jumlah_catatan`) dan buat label | Selesai |
+| PUT / DELETE | `/api/label/:id` | Ubah dan hapus label | Selesai |
+| GET / POST | `/api/catatan/:id/checklist` | Item checklist | Belum |
+| PUT / DELETE | `/api/checklist/:id` | Item checklist | Belum |
+| GET / POST, PUT / DELETE | `/api/pengingat`, `/api/pengingat/:id` | Pengingat | Belum |
+| POST | `/api/pin`, `/api/pin/verify`, `/api/pin/reset` | PIN kunci catatan | Belum |
+| GET / POST, GET / PUT / DELETE | `/api/template`, `/api/template/:id` | Template catatan | Belum |
+
+## Struktur Folder
+
+```
+src/
+├── app.js                  # konfigurasi Express dan daftar route
+├── server.js               # menjalankan server
+├── config/db.js            # koneksi PostgreSQL (Supabase)
+├── middleware/             # auth (JWT) dan error handler
+├── controllers/            # logika tiap fitur
+├── routes/                 # definisi endpoint
+└── utils/                  # format respons, validasi, token
+```
+
+## Progress Mingguan
+
+### Minggu 3 (26 November – 2 Desember 2026)
+* Inisialisasi project Express.js, `.gitignore`, koneksi Supabase PostgreSQL, endpoint `/api/health`.
+
+### Minggu 4 – 5 (3 – 16 Desember 2026) *(Gabungan Minggu 4 & 5)*
+* Struktur folder (routes, controllers, middleware, utils) dan format respons seragam.
+* Autentikasi: register, login, refresh token, logout, me, middleware JWT (REQ-AUTH, REQ-OTO).
+* CRUDS catatan: daftar, detail, buat, ubah, status (pin, arsip, kunci, sampah, pulihkan), hapus permanen, pencarian (REQ-CAT).
+* CRUDS label: daftar dengan jumlah catatan, buat, ubah, hapus, pencarian, filter catatan per label (REQ-LBL).
