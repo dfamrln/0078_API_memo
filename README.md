@@ -75,3 +75,7 @@ src/
 * CRUDS catatan: daftar, detail, buat, ubah, status (pin, arsip, kunci, sampah, pulihkan), hapus permanen, pencarian (REQ-CAT).
 * Perbaikan ubah catatan: lampiran tidak ikut terhapus jika tidak dikirim.
 * CRUDS label: daftar dengan jumlah catatan, buat, ubah, hapus, pencarian, filter catatan per label (REQ-LBL).
+
+### Minggu 6 (17 – 23 Desember 2026)
+* Basis data dipindah ke project Supabase region Singapore (`ap-southeast-1`) agar respons lebih cepat.
+* Koneksi database lebih tahan gangguan jaringan: keep-alive, koneksi menganggur ditutup lebih awal, dan satu kali coba ulang saat koneksi gagal dibuka.
