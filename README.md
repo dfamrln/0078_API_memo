@@ -37,7 +37,7 @@ Endpoint selain register, login, dan refresh wajib header `Authorization: Bearer
 | POST | `/api/auth/refresh` | Tukar `refreshToken` dengan access token baru | Selesai |
 | POST | `/api/auth/logout` | Cabut `refreshToken` | Selesai |
 | GET | `/api/auth/me` | Data akun yang login | Selesai |
-| GET | `/api/catatan?search=&label=&status=aktif\|arsip\|sampah` | Daftar + cari + filter label | Selesai |
+| GET | `/api/catatan?search=&label=&status=aktif\|arsip\|sampah` | Daftar + cari + filter label (+ `jumlah_item`, `item_selesai`) | Selesai |
 | GET | `/api/catatan/:id` | Detail catatan (isi terkunci disembunyikan) | Selesai |
 | POST | `/api/catatan` | Buat catatan (+ `label_ids`, `checklist`) | Selesai |
 | PUT | `/api/catatan/:id` | Ubah catatan | Selesai |
@@ -45,8 +45,8 @@ Endpoint selain register, login, dan refresh wajib header `Authorization: Bearer
 | DELETE | `/api/catatan/:id` | Hapus permanen (hanya dari Sampah) | Selesai |
 | GET / POST | `/api/label` | Daftar (`?search=`, beserta `jumlah_catatan`) dan buat label | Selesai |
 | PUT / DELETE | `/api/label/:id` | Ubah dan hapus label | Selesai |
-| GET / POST | `/api/catatan/:id/checklist` | Item checklist | Belum |
-| PUT / DELETE | `/api/checklist/:id` | Item checklist | Belum |
+| GET / POST | `/api/catatan/:id/checklist` | Item checklist | Selesai |
+| PUT / DELETE | `/api/checklist/:id` | Item checklist | Selesai |
 | GET / POST, PUT / DELETE | `/api/pengingat`, `/api/pengingat/:id` | Pengingat | Belum |
 | POST | `/api/pin`, `/api/pin/verify`, `/api/pin/reset` | PIN kunci catatan | Belum |
 | GET / POST, GET / PUT / DELETE | `/api/template`, `/api/template/:id` | Template catatan | Belum |
@@ -79,3 +79,4 @@ src/
 ### Minggu 6 (17 – 23 Desember 2026)
 * Basis data dipindah ke project Supabase region Singapore (`ap-southeast-1`) agar respons lebih cepat.
 * Koneksi database lebih tahan gangguan jaringan: keep-alive, koneksi menganggur ditutup lebih awal, dan satu kali coba ulang saat koneksi gagal dibuka.
+* CRUDS item checklist: daftar dan cari item per catatan, tambah item di urutan terakhir, ubah teks/centang/urutan, hapus item, serta ringkasan `jumlah_item` dan `item_selesai` pada daftar catatan (REQ-CHK-1 s.d. 6).
