@@ -2,6 +2,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
 const { ok, fail } = require('../utils/response');
+const { toId } = require('../utils/validate');
 
 const SALT_ROUNDS = 10;
 const POLA_PIN = /^\d{4,6}$/;
@@ -36,18 +37,22 @@ async function simpan(req, res) {
   return ok(res, user.pin_hash ? 'PIN berhasil diubah' : 'PIN berhasil dibuat', { hasPin: true }, user.pin_hash ? 200 : 201);
 }
 
-// POST /api/pin/verify  (REQ-LOCK-7)
-// PIN benar -> unlockToken berumur 5 menit untuk header X-Unlock-Token.
+// POST /api/pin/verify  { pin, catatan_id }  (REQ-LOCK-5, REQ-LOCK-7)
+// PIN benar -> unlockToken berumur 5 menit, hanya untuk catatan_id tersebut, untuk header X-Unlock-Token.
 // PIN salah -> 400 (bukan 401, agar aplikasi tidak mencoba refresh token).
 async function verify(req, res) {
   const { pin } = req.body || {};
+  const catatanId = toId(req.body && req.body.catatan_id);
+  if (!catatanId) return fail(res, 400, 'Data tidak valid', { catatan_id: 'catatan_id wajib diisi' });
+  const milik = await pool.query('SELECT 1 FROM catatan WHERE id = $1 AND user_id = $2', [catatanId, req.user.id]);
+  if (!milik.rowCount) return fail(res, 404, 'Catatan tidak ditemukan');
   const user = await ambilUser(req.user.id);
   if (!user) return fail(res, 401, 'Akun tidak ditemukan');
   if (!user.pin_hash) return fail(res, 400, 'PIN belum dibuat');
   if (typeof pin !== 'string' || !(await bcrypt.compare(pin, user.pin_hash))) {
     return fail(res, 400, 'PIN salah', { pin: 'PIN salah' });
   }
-  const unlockToken = jwt.sign({ sub: user.id, scope: 'unlock' }, process.env.JWT_ACCESS_SECRET, {
+  const unlockToken = jwt.sign({ sub: user.id, scope: 'unlock', cid: catatanId }, process.env.JWT_ACCESS_SECRET, {
     expiresIn: UNLOCK_EXPIRES,
   });
   return ok(res, 'PIN benar', { unlockToken });

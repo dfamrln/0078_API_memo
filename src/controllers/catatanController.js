@@ -135,7 +135,7 @@ async function detail(req, res) {
   };
 
   // Catatan terkunci: isi hanya dikirim jika PIN sudah diverifikasi server
-  if (c.is_locked && !isUnlocked(req)) {
+  if (c.is_locked && !isUnlocked(req, id)) {
     return ok(res, 'Catatan terkunci, verifikasi PIN untuk membuka', {
       ...base, terkunci: true, isi: null, lampiran: null, checklist: [], pengingat: [],
     });
@@ -216,7 +216,7 @@ async function update(req, res) {
       await client.query('ROLLBACK');
       return fail(res, 404, 'Catatan tidak ditemukan');
     }
-    if (c.is_locked && !isUnlocked(req)) {
+    if (c.is_locked && !isUnlocked(req, id)) {
       await client.query('ROLLBACK');
       return fail(res, 400, 'Catatan terkunci, verifikasi PIN terlebih dahulu');
     }
@@ -271,7 +271,7 @@ async function updateStatus(req, res) {
   if (aksi === 'kunci' && !(await hasPin(pool, req.user.id))) {
     return fail(res, 400, 'Buat PIN terlebih dahulu sebelum mengunci catatan');
   }
-  if (aksi === 'buka_kunci' && !isUnlocked(req)) {
+  if (aksi === 'buka_kunci' && !isUnlocked(req, id)) {
     return fail(res, 400, 'Verifikasi PIN diperlukan untuk membuka kunci permanen');
   }
 

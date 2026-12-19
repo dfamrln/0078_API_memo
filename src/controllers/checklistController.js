@@ -40,7 +40,7 @@ async function list(req, res) {
   const catatanId = toId(req.params.id);
   const c = catatanId && (await catatanMilik(req.user.id, catatanId));
   if (!c) return fail(res, 404, 'Catatan tidak ditemukan');
-  if (c.is_locked && !isUnlocked(req)) return fail(res, 400, 'Catatan terkunci, verifikasi PIN terlebih dahulu');
+  if (c.is_locked && !isUnlocked(req, catatanId)) return fail(res, 400, 'Catatan terkunci, verifikasi PIN terlebih dahulu');
 
   const params = [catatanId];
   let filter = '';
@@ -62,7 +62,7 @@ async function create(req, res) {
   const c = catatanId && (await catatanMilik(req.user.id, catatanId));
   if (!c || c.deleted_at) return fail(res, 404, 'Catatan tidak ditemukan');
   if (c.tipe !== 'checklist') return fail(res, 400, 'Item hanya bisa ditambahkan pada catatan bertipe checklist');
-  if (c.is_locked && !isUnlocked(req)) return fail(res, 400, 'Catatan terkunci, verifikasi PIN terlebih dahulu');
+  if (c.is_locked && !isUnlocked(req, catatanId)) return fail(res, 400, 'Catatan terkunci, verifikasi PIN terlebih dahulu');
 
   const { teks } = req.body || {};
   const error = validasiTeks(teks);
@@ -84,7 +84,7 @@ async function update(req, res) {
   const id = toId(req.params.id);
   const item = id && (await itemMilik(req.user.id, id));
   if (!item || item.deleted_at) return fail(res, 404, 'Item tidak ditemukan');
-  if (item.is_locked && !isUnlocked(req)) return fail(res, 400, 'Catatan terkunci, verifikasi PIN terlebih dahulu');
+  if (item.is_locked && !isUnlocked(req, item.catatan_id)) return fail(res, 400, 'Catatan terkunci, verifikasi PIN terlebih dahulu');
 
   const { teks, is_checked: isChecked, urutan } = req.body || {};
   const errors = {};
@@ -115,7 +115,7 @@ async function remove(req, res) {
   const id = toId(req.params.id);
   const item = id && (await itemMilik(req.user.id, id));
   if (!item || item.deleted_at) return fail(res, 404, 'Item tidak ditemukan');
-  if (item.is_locked && !isUnlocked(req)) return fail(res, 400, 'Catatan terkunci, verifikasi PIN terlebih dahulu');
+  if (item.is_locked && !isUnlocked(req, item.catatan_id)) return fail(res, 400, 'Catatan terkunci, verifikasi PIN terlebih dahulu');
   await pool.query('DELETE FROM checklist_item WHERE id = $1', [id]);
   await sentuhCatatan(item.catatan_id);
   return ok(res, 'Item dihapus', { id });

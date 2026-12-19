@@ -48,7 +48,7 @@ Endpoint selain register, login, dan refresh wajib header `Authorization: Bearer
 | GET / POST | `/api/catatan/:id/checklist` | Item checklist | Selesai |
 | PUT / DELETE | `/api/checklist/:id` | Item checklist | Selesai |
 | GET / POST, PUT / DELETE | `/api/pengingat`, `/api/pengingat/:id` | Pengingat | Belum |
-| POST | `/api/pin`, `/api/pin/verify`, `/api/pin/reset` | PIN kunci catatan | Selesai |
+| POST | `/api/pin`, `/api/pin/verify` (`pin`, `catatan_id`), `/api/pin/reset` | PIN kunci catatan; token buka hanya berlaku untuk satu catatan | Selesai |
 | GET / POST, GET / PUT / DELETE | `/api/template`, `/api/template/:id` | Template catatan | Belum |
 
 ## Struktur Folder
@@ -81,3 +81,4 @@ src/
 * Koneksi database lebih tahan gangguan jaringan: keep-alive, koneksi menganggur ditutup lebih awal, dan satu kali coba ulang saat koneksi gagal dibuka.
 * CRUDS item checklist: daftar dan cari item per catatan, tambah item di urutan terakhir, ubah teks/centang/urutan, hapus item, serta ringkasan `jumlah_item` dan `item_selesai` pada daftar catatan (REQ-CHK-1 s.d. 6).
 * PIN kunci catatan: buat dan ubah PIN (hash bcrypt), verifikasi PIN yang menghasilkan `unlockToken` 5 menit untuk header `X-Unlock-Token`, dan reset PIN dengan password akun (REQ-LOCK-1, 2, 3, 7, 10).
+* Perbaikan kunci catatan: token buka dari verifikasi PIN hanya berlaku untuk catatan yang dibuka (`catatan_id`), sehingga PIN untuk satu catatan tidak membuka catatan terkunci lain.
