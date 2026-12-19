@@ -13,6 +13,11 @@ const LIST_SELECT = `
          c.tipe, c.warna, c.is_pinned, c.is_archived, c.is_locked,
          (NOT c.is_locked AND c.lampiran IS NOT NULL) AS ada_lampiran,
          EXISTS (SELECT 1 FROM pengingat p WHERE p.catatan_id = c.id AND p.is_active) AS ada_pengingat,
+         -- REQ-CHK-3: ringkasan "2 dari 5 selesai" (disembunyikan untuk catatan terkunci)
+         CASE WHEN c.is_locked THEN NULL ELSE
+           (SELECT COUNT(*)::int FROM checklist_item ci WHERE ci.catatan_id = c.id) END AS jumlah_item,
+         CASE WHEN c.is_locked THEN NULL ELSE
+           (SELECT COUNT(*)::int FROM checklist_item ci WHERE ci.catatan_id = c.id AND ci.is_checked) END AS item_selesai,
          c.deleted_at, c.created_at, c.updated_at,
          COALESCE((SELECT json_agg(json_build_object('id', l.id, 'nama', l.nama, 'warna', l.warna) ORDER BY l.nama)
                      FROM catatan_label cl JOIN label l ON l.id = cl.label_id
