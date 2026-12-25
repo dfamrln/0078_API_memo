@@ -11,6 +11,9 @@ const {
 } = require('../utils/token');
 
 const SALT_ROUNDS = 10;
+const MAX_PASSWORD_BYTES = 72; // batas bcrypt; sisa teks setelahnya diabaikan oleh bcrypt
+// Dibandingkan saat email tidak terdaftar, supaya lama respons tidak membocorkan email mana yang ada
+const HASH_PENGGANTI = bcrypt.hashSync('password-pengganti', SALT_ROUNDS);
 
 // POST /api/auth/register  (REQ-AUTH-1, REQ-AUTH-2, REQ-AUTH-3, REQ-OTO-1)
 async function register(req, res) {
@@ -22,6 +25,8 @@ async function register(req, res) {
   else if (email.trim().length > 150) errors.email = 'Email maksimal 150 karakter';
   if (typeof password !== 'string' || password.length < 8) {
     errors.password = 'Password minimal 8 karakter';
+  } else if (Buffer.byteLength(password) > MAX_PASSWORD_BYTES) {
+    errors.password = 'Password maksimal 72 karakter';
   }
   if (Object.keys(errors).length) return fail(res, 400, 'Data tidak valid', errors);
 
@@ -53,8 +58,8 @@ async function login(req, res) {
     [email.trim().toLowerCase()]
   );
   const user = rows[0];
-  const valid = user ? await bcrypt.compare(password, user.password_hash) : false;
-  if (!valid) return fail(res, 401, 'Email atau password salah');
+  const cocok = await bcrypt.compare(password, user ? user.password_hash : HASH_PENGGANTI);
+  if (!user || !cocok) return fail(res, 401, 'Email atau password salah');
 
   const accessToken = signAccessToken(user);
   const refreshToken = signRefreshToken(user);
@@ -83,7 +88,7 @@ async function refresh(req, res) {
 
   let payload;
   try {
-    payload = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+    payload = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET, { algorithms: ['HS256'] });
   } catch (err) {
     return fail(res, 401, 'Refresh token tidak valid atau sudah kedaluwarsa');
   }

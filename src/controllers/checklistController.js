@@ -1,6 +1,6 @@
 const pool = require('../config/db');
 const { ok, fail } = require('../utils/response');
-const { isBlank, toId } = require('../utils/validate');
+const { isBlank, toId, bacaSearch, MAX_INT } = require('../utils/validate');
 const { isUnlocked } = require('../utils/unlock');
 
 const KOLOM = 'id, catatan_id, teks, is_checked, urutan';
@@ -44,9 +44,10 @@ async function list(req, res) {
 
   const params = [catatanId];
   let filter = '';
-  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
-  if (search) {
-    params.push(`%${search}%`);
+  const { error, pola } = bacaSearch(req.query);
+  if (error) return fail(res, 400, error);
+  if (pola) {
+    params.push(pola);
     filter = 'AND teks ILIKE $2';
   }
   const { rows } = await pool.query(
@@ -93,7 +94,7 @@ async function update(req, res) {
     if (e) errors.teks = e;
   }
   if (isChecked !== undefined && typeof isChecked !== 'boolean') errors.is_checked = 'is_checked harus true atau false';
-  if (urutan !== undefined && !(Number.isInteger(urutan) && urutan >= 0)) errors.urutan = 'Urutan harus bilangan bulat 0 atau lebih';
+  if (urutan !== undefined && !(Number.isInteger(urutan) && urutan >= 0 && urutan <= MAX_INT)) errors.urutan = 'Urutan harus bilangan bulat 0 atau lebih';
   if (teks === undefined && isChecked === undefined && urutan === undefined) {
     errors.teks = 'Kirim minimal salah satu: teks, is_checked, atau urutan';
   }

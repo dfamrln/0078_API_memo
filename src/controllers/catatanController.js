@@ -1,10 +1,12 @@
 const pool = require('../config/db');
 const { ok, fail } = require('../utils/response');
-const { isBlank, isHexColor, toId } = require('../utils/validate');
+const { isBlank, isHexColor, isNamaLampiran, toId, bacaSearch } = require('../utils/validate');
 const { isUnlocked } = require('../utils/unlock');
 
 const TIPE = ['teks', 'checklist'];
 const STATUS = ['aktif', 'arsip', 'sampah'];
+const MAX_ITEM = 200; // item checklist per permintaan
+const MAX_LABEL = 50;
 
 // Kolom daftar. Isi dan lampiran catatan terkunci tidak dikirim (REQ-LOCK-4).
 const LIST_SELECT = `
@@ -12,7 +14,8 @@ const LIST_SELECT = `
          CASE WHEN c.is_locked THEN NULL ELSE LEFT(c.isi, 200) END AS cuplikan,
          c.tipe, c.warna, c.is_pinned, c.is_archived, c.is_locked,
          (NOT c.is_locked AND c.lampiran IS NOT NULL) AS ada_lampiran,
-         EXISTS (SELECT 1 FROM pengingat p WHERE p.catatan_id = c.id AND p.is_active) AS ada_pengingat,
+         EXISTS (SELECT 1 FROM pengingat p WHERE p.catatan_id = c.id AND p.is_active
+                    AND p.waktu_pengingat > NOW()) AS ada_pengingat,
          -- REQ-CHK-3: ringkasan "2 dari 5 selesai" (disembunyikan untuk catatan terkunci)
          CASE WHEN c.is_locked THEN NULL ELSE
            (SELECT COUNT(*)::int FROM checklist_item ci WHERE ci.catatan_id = c.id) END AS jumlah_item,
@@ -24,27 +27,31 @@ const LIST_SELECT = `
                     WHERE cl.catatan_id = c.id), '[]') AS label
     FROM catatan c`;
 
-function validateCatatan(body, partial = false) {
+function validateCatatan(body) {
   const errors = {};
   const { judul, isi, tipe, warna, lampiran, label_ids: labelIds, checklist } = body;
-  if (!partial || judul !== undefined) {
-    if (isBlank(judul)) errors.judul = 'Judul wajib diisi';
-    else if (judul.trim().length > 100) errors.judul = 'Judul maksimal 100 karakter';
-  }
+  if (isBlank(judul)) errors.judul = 'Judul wajib diisi';
+  else if (judul.trim().length > 100) errors.judul = 'Judul maksimal 100 karakter';
   if (isi !== undefined && isi !== null) {
     if (typeof isi !== 'string') errors.isi = 'Isi harus berupa teks';
     else if (isi.length > 5000) errors.isi = 'Isi maksimal 5.000 karakter';
   }
   if (tipe !== undefined && !TIPE.includes(tipe)) errors.tipe = "Tipe harus 'teks' atau 'checklist'";
   if (warna !== undefined && !isHexColor(warna)) errors.warna = 'Warna harus kode HEX, contoh #FFFFFF';
-  if (lampiran !== undefined && lampiran !== null) {
-    if (typeof lampiran !== 'string' || lampiran.length > 255) errors.lampiran = 'Nama file lampiran maksimal 255 karakter';
+  // '' atau null berarti lampiran dihapus
+  if (lampiran !== undefined && lampiran !== null && lampiran !== '' && !isNamaLampiran(lampiran)) {
+    errors.lampiran = 'Nama file lampiran tidak valid';
   }
-  if (labelIds !== undefined && (!Array.isArray(labelIds) || labelIds.some((x) => !toId(x)))) {
+  for (const f of ['is_pinned', 'is_locked']) {
+    if (body[f] !== undefined && typeof body[f] !== 'boolean') errors[f] = `${f} harus true atau false`;
+  }
+  if (labelIds !== undefined && (!Array.isArray(labelIds) || labelIds.length > MAX_LABEL || labelIds.some((x) => !toId(x)))) {
     errors.label_ids = 'label_ids harus berupa daftar id label';
   }
   if (checklist !== undefined) {
-    if (!Array.isArray(checklist) || checklist.some((it) => !it || isBlank(it.teks) || it.teks.trim().length > 200)) {
+    if (Array.isArray(checklist) && checklist.length > MAX_ITEM) {
+      errors.checklist = `Item checklist maksimal ${MAX_ITEM}`;
+    } else if (!Array.isArray(checklist) || checklist.some((it) => !it || isBlank(it.teks) || it.teks.trim().length > 200)) {
       errors.checklist = 'Setiap item checklist wajib berisi teks maksimal 200 karakter';
     }
   }
@@ -101,13 +108,14 @@ async function list(req, res) {
     where.push(`EXISTS (SELECT 1 FROM catatan_label cl WHERE cl.catatan_id = c.id AND cl.label_id = $${params.length})`);
   }
 
-  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
-  if (search) {
-    params.push(`%${search}%`);
+  const { error, pola } = bacaSearch(req.query);
+  if (error) return fail(res, 400, error);
+  if (pola) {
+    params.push(pola);
     const p = `$${params.length}`;
     // Catatan terkunci hanya dicocokkan pada judul (REQ-CAT-8)
     where.push(`(c.judul ILIKE ${p} OR (NOT c.is_locked AND (c.isi ILIKE ${p}
-      OR EXISTS (SELECT 1 FROM checklist_item ci WHERE ci.catatan_id = c.id AND ci.teks ILIKE ${p}))))`);
+      OR EXISTS (SELECT 1 FROM checklist_item ci WHERE c.tipe = 'checklist' AND ci.catatan_id = c.id AND ci.teks ILIKE ${p}))))`);
   }
 
   const order = status === 'sampah' ? 'c.deleted_at DESC' : 'c.is_pinned DESC, c.updated_at DESC';
@@ -144,7 +152,9 @@ async function detail(req, res) {
   const [checklist, pengingat] = await Promise.all([
     pool.query('SELECT id, teks, is_checked, urutan FROM checklist_item WHERE catatan_id = $1 ORDER BY urutan, id', [id]),
     pool.query(
-      'SELECT id, waktu_pengingat, keterangan, is_active FROM pengingat WHERE catatan_id = $1 ORDER BY waktu_pengingat',
+      `SELECT id, catatan_id, waktu_pengingat, keterangan, is_active,
+              (NOT is_active OR waktu_pengingat <= NOW()) AS selesai
+         FROM pengingat WHERE catatan_id = $1 ORDER BY waktu_pengingat, id`,
       [id]
     ),
   ]);
@@ -177,18 +187,19 @@ async function create(req, res) {
        RETURNING id`,
       [
         req.user.id, body.judul.trim(), body.isi ?? null, body.tipe, body.warna,
-        body.is_pinned === true, body.is_locked === true, body.lampiran ?? null,
+        body.is_pinned === true, body.is_locked === true, body.lampiran || null,
       ]
     );
     const id = rows[0].id;
     await setLabels(client, id, body.label_ids);
     if (Array.isArray(body.checklist)) {
-      for (const [i, it] of body.checklist.entries()) {
-        await client.query(
-          'INSERT INTO checklist_item (catatan_id, teks, is_checked, urutan) VALUES ($1, $2, $3, $4)',
-          [id, it.teks.trim(), it.is_checked === true, i]
-        );
-      }
+      // Satu query untuk semua item agar tetap cepat (SRS Bab 5.1)
+      await client.query(
+        `INSERT INTO checklist_item (catatan_id, teks, is_checked, urutan)
+         SELECT $1, t.teks, t.is_checked, t.nomor - 1
+           FROM UNNEST($2::text[], $3::boolean[]) WITH ORDINALITY AS t(teks, is_checked, nomor)`,
+        [id, body.checklist.map((it) => it.teks.trim()), body.checklist.map((it) => it.is_checked === true)]
+      );
     }
     await client.query('COMMIT');
     return ok(res, 'Catatan berhasil dibuat', { id }, 201);
@@ -229,7 +240,7 @@ async function update(req, res) {
               lampiran = CASE WHEN $7 THEN $5 ELSE lampiran END, updated_at = CURRENT_TIMESTAMP
         WHERE id = $6`,
       // lampiran hanya diubah jika dikirim (null = hapus lampiran), agar tidak terhapus tanpa sengaja
-      [body.judul.trim(), body.isi ?? null, body.tipe, body.warna, body.lampiran ?? null, id,
+      [body.judul.trim(), body.isi ?? null, body.tipe, body.warna, body.lampiran || null, id,
         Object.prototype.hasOwnProperty.call(body, 'lampiran')]
     );
     if (body.label_ids !== undefined) await setLabels(client, id, body.label_ids);
@@ -259,7 +270,7 @@ async function updateStatus(req, res) {
   const id = toId(req.params.id);
   const { aksi } = req.body || {};
   if (!id) return fail(res, 404, 'Catatan tidak ditemukan');
-  if (!Object.prototype.hasOwnProperty.call(AKSI, aksi)) {
+  if (typeof aksi !== 'string' || !Object.prototype.hasOwnProperty.call(AKSI, aksi)) {
     return fail(res, 400, `Aksi harus salah satu dari: ${Object.keys(AKSI).join(', ')}`);
   }
   const c = await findOwned(pool, req.user.id, id);

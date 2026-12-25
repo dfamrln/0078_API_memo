@@ -1,6 +1,6 @@
 const pool = require('../config/db');
 const { ok, fail } = require('../utils/response');
-const { isBlank, isHexColor, toId } = require('../utils/validate');
+const { isBlank, isHexColor, toId, bacaSearch } = require('../utils/validate');
 
 function validateLabel(body) {
   const errors = {};
@@ -22,9 +22,10 @@ async function namaDipakai(userId, nama, exceptId = 0) {
 async function list(req, res) {
   const params = [req.user.id];
   let filter = '';
-  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
-  if (search) {
-    params.push(`%${search}%`);
+  const { error, pola } = bacaSearch(req.query);
+  if (error) return fail(res, 400, error);
+  if (pola) {
+    params.push(pola);
     filter = 'AND l.nama ILIKE $2';
   }
   const { rows } = await pool.query(
