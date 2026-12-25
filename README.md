@@ -47,9 +47,22 @@ Endpoint selain register, login, dan refresh wajib header `Authorization: Bearer
 | PUT / DELETE | `/api/label/:id` | Ubah dan hapus label | Selesai |
 | GET / POST | `/api/catatan/:id/checklist` | Item checklist | Selesai |
 | PUT / DELETE | `/api/checklist/:id` | Item checklist | Selesai |
-| GET / POST, PUT / DELETE | `/api/pengingat`, `/api/pengingat/:id` | Pengingat | Belum |
+| GET / POST | `/api/pengingat` | Daftar (`?search=` judul catatan atau keterangan) dan buat pengingat (`catatan_id`, `waktu_pengingat`, `keterangan`) | Selesai |
+| PUT / DELETE | `/api/pengingat/:id` | Ubah waktu/keterangan/`is_active` dan hapus pengingat | Selesai |
 | POST | `/api/pin`, `/api/pin/verify` (`pin`, `catatan_id`), `/api/pin/reset` | PIN kunci catatan; token buka hanya berlaku untuk satu catatan | Selesai |
-| GET / POST, GET / PUT / DELETE | `/api/template`, `/api/template/:id` | Template catatan | Belum |
+| GET / POST | `/api/template` | Daftar (`?search=` nama atau isi bawaan) dan buat template (`nama_template`, `judul_default`, `isi_default`, `warna`) | Selesai |
+| GET / PUT / DELETE | `/api/template/:id` | Detail, ubah, dan hapus template | Selesai |
+
+`waktu_pengingat` memakai format ISO 8601 dengan zona waktu, contoh `2026-12-27T09:00:00+07:00`.
+
+## Keamanan dan Validasi
+
+* Semua query memakai parameter (`$1`, `$2`, …); nilai dari pengguna tidak pernah digabung ke teks SQL.
+* Semua input diperiksa tipe, panjang, dan formatnya. Data salah dijawab 400 beserta pesan per isian, data ganda 409.
+* Karakter `%`, `_`, dan `\` pada `?search=` dicari apa adanya, tidak menjadi wildcard.
+* Setiap data dicocokkan dengan `user_id` pemilik token; data milik pengguna lain dijawab 404.
+* Token buka kunci (`X-Unlock-Token`) tidak bisa dipakai sebagai access token, dan sebaliknya.
+* Password, PIN, dan detail error basis data tidak dicatat ke log atau dikirim ke klien.
 
 ## Struktur Folder
 
@@ -58,7 +71,7 @@ src/
 ├── app.js                  # konfigurasi Express dan daftar route
 ├── server.js               # menjalankan server
 ├── config/db.js            # koneksi PostgreSQL (Supabase)
-├── middleware/             # auth (JWT) dan error handler
+├── middleware/             # auth (JWT), sanitasi input, dan error handler
 ├── controllers/            # logika tiap fitur
 ├── routes/                 # definisi endpoint
 └── utils/                  # format respons, validasi, token
@@ -82,3 +95,9 @@ src/
 * CRUDS item checklist: daftar dan cari item per catatan, tambah item di urutan terakhir, ubah teks/centang/urutan, hapus item, serta ringkasan `jumlah_item` dan `item_selesai` pada daftar catatan (REQ-CHK-1 s.d. 6).
 * PIN kunci catatan: buat dan ubah PIN (hash bcrypt), verifikasi PIN yang menghasilkan `unlockToken` 5 menit untuk header `X-Unlock-Token`, dan reset PIN dengan password akun (REQ-LOCK-1, 2, 3, 7, 10).
 * Perbaikan kunci catatan: token buka dari verifikasi PIN hanya berlaku untuk catatan yang dibuka (`catatan_id`), sehingga PIN untuk satu catatan tidak membuka catatan terkunci lain.
+
+### Minggu 7 (24 – 30 Desember 2026)
+* CRUDS template catatan: daftar, cari nama atau isi bawaan, detail, buat, ubah, hapus, dengan nama unik per pengguna (REQ-TPL-1 s.d. 6).
+* CRUDS pengingat: daftar urut waktu terdekat, cari judul catatan atau keterangan, buat, ubah waktu/keterangan/status aktif, hapus; keterangan catatan terkunci disembunyikan (REQ-REM-1 s.d. 6).
+* Validasi diperketat di semua endpoint: id di luar rentang, tipe data salah, karakter kontrol, body bukan objek, nama file lampiran, dan batas jumlah item; diuji dengan berbagai pola SQL injection.
+* Perbaikan zona waktu kolom `TIMESTAMP` agar jam dibuat/diubah tidak meleset 7 jam.
