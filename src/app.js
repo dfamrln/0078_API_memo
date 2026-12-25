@@ -30,6 +30,7 @@ app.use('/api', require('./routes/checklistRoutes'));
 app.use('/api/catatan', require('./routes/catatanRoutes'));
 app.use('/api/label', require('./routes/labelRoutes'));
 app.use('/api/pin', require('./routes/pinRoutes'));
+app.use('/api/pengingat', require('./routes/pengingatRoutes'));
 app.use('/api/template', require('./routes/templateRoutes'));
 
 app.use(notFound);
