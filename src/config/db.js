@@ -1,5 +1,10 @@
-const { Pool } = require('pg');
+const { Pool, defaults, types } = require('pg');
 require('dotenv').config();
+
+// Kolom TIMESTAMP (tanpa zona) di Supabase berisi waktu UTC. Tanpa pengaturan ini driver pg
+// menganggapnya waktu lokal laptop, sehingga jam yang tampil di aplikasi meleset 7 jam di WIB.
+types.setTypeParser(types.builtins.TIMESTAMP, (v) => new Date(`${v.replace(' ', 'T')}Z`));
+defaults.parseInputDatesAsUTC = true;
 
 // Supabase mewajibkan SSL. Set DB_SSL=false hanya untuk PostgreSQL lokal.
 const useSsl = process.env.DB_SSL !== 'false';
